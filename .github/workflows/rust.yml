@@ -78,7 +78,7 @@ jobs:
             | java -jar dash-licenses.jar -summary DEPENDENCIES -
       - name: Upload the license summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dependencies-licenses
           path: DEPENDENCIES
