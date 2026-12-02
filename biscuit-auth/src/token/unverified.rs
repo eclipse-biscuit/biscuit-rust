@@ -98,7 +98,9 @@ impl UnverifiedBiscuit {
         let decoded = BASE64_URL_SAFE.decode(slice)?;
         Self::from_with_limits(&decoded, limits)
     }
+}
 
+impl<K: SerializePrivateKey> UnverifiedBiscuit<K> {
     /// deserializes from raw bytes with a custom symbol table
     pub fn from_with_symbols(slice: &[u8], symbols: SymbolTable) -> Result<Self, error::Token> {
         Self::from_with_symbols_and_limits(
@@ -128,9 +130,7 @@ impl UnverifiedBiscuit {
         let decoded = BASE64_URL_SAFE.decode(slice)?;
         Self::from_with_symbols(&decoded, symbols)
     }
-}
 
-impl<K: SerializePrivateKey> UnverifiedBiscuit<K> {
     /// checks the signature of the token and convert it to a [Biscuit] for authorization
     pub fn verify<KP>(self, key_provider: KP) -> Result<Biscuit<K>, error::Format>
     where
