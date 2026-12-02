@@ -155,7 +155,7 @@ jobs:
           # inside rustc, outside the traced test binary).
           args: --output-dir coverage --out xml --workspace --exclude biscuit-quote --features serde-types,unsafe-protobuf-access --tests --example testcases --example third_party
       - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: biscuit-auth/biscuit-rust
