@@ -134,7 +134,7 @@ impl<K: SerializePrivateKey> UnverifiedBiscuit<K> {
     /// checks the signature of the token and convert it to a [Biscuit] for authorization
     pub fn verify<KP>(self, key_provider: KP) -> Result<Biscuit<K>, error::Format>
     where
-        KP: RootKeyProvider<Key = K::PublicKey>,
+        KP: RootKeyProvider,
     {
         let key = key_provider.choose(self.root_key_id())?;
         self.inner.container.verify(&key)?;

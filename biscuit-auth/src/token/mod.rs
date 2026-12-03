@@ -276,7 +276,7 @@ impl<K: SerializePrivateKey> Biscuit<K> {
         limits: &DeserializationLimits,
     ) -> Result<Self, error::Token>
     where
-        KP: RootKeyProvider<Key = K::PublicKey>,
+        KP: RootKeyProvider,
     {
         let container = SerializedBiscuit::from_slice_with_limits(slice, key_provider, limits)
             .map_err(error::Token::Format)?;
@@ -295,7 +295,7 @@ impl<K: SerializePrivateKey> Biscuit<K> {
     ) -> Result<Self, error::Token>
     where
         T: AsRef<[u8]>,
-        KP: RootKeyProvider<Key = K::PublicKey>,
+        KP: RootKeyProvider,
     {
         let decoded = BASE64_URL_SAFE.decode(slice)?;
         Biscuit::from_with_symbols(
