@@ -109,7 +109,7 @@ pub struct SerializedBiscuit<K: SerializePrivateKey = PrivateKey> {
 impl<K: SerializePrivateKey> SerializedBiscuit<K> {
     pub fn from_slice<KP>(slice: &[u8], key_provider: KP) -> Result<Self, error::Format>
     where
-        KP: RootKeyProvider<Key = K::PublicKey>,
+        KP: RootKeyProvider,
     {
         Self::from_slice_with_limits(
             slice,
@@ -126,7 +126,7 @@ impl<K: SerializePrivateKey> SerializedBiscuit<K> {
         limits: &DeserializationLimits,
     ) -> Result<Self, error::Format>
     where
-        KP: RootKeyProvider<Key = K::PublicKey>,
+        KP: RootKeyProvider,
     {
         let deser = SerializedBiscuit::deserialize(slice, limits)?;
 
