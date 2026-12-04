@@ -200,9 +200,19 @@ impl<K: SerializePrivateKey> ParsedToken<K> {
     }
 
     pub(crate) fn revocation_identifiers(&self) -> Vec<Vec<u8>> {
-        once(&self.container.authority)
-            .chain(self.container.blocks.iter())
-            .map(|block| block.signature.to_bytes().to_vec())
+        let signatures = || {
+            once(&self.container.authority)
+                .chain(self.container.blocks.iter())
+                .map(|block| &block.signature)
+        };
+
+        signatures()
+            .map(|signature| signature.to_bytes().to_vec())
+            .chain(
+                signatures()
+                    .filter_map(crypto::malleated_signature)
+                    .map(|signature| signature.to_bytes().to_vec()),
+            )
             .collect()
     }
 

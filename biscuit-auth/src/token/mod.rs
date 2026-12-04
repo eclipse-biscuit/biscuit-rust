@@ -15,7 +15,7 @@ use self::public_keys::PublicKeys;
 use super::datalog::SymbolTable;
 use super::error;
 use super::format::SerializedBiscuit;
-use crate::crypto::{PrivateKey, PublicKey, SerializePrivateKey, Verify, Sign};
+use crate::crypto::{PrivateKey, PublicKey, SerializePrivateKey, Sign, Verify};
 use authorizer::Authorizer;
 use limits::DeserializationLimits;
 use parsed::ParsedToken;
@@ -205,6 +205,12 @@ impl<K: SerializePrivateKey> Biscuit<K> {
     ///
     /// revocation identifiers are unique: tokens generated separately with
     /// the same contents will have different revocation ids
+    ///
+    /// for ECDSA signatures, the other valid form of each signature (low-s / high-s)
+    /// is appended after the per-block identifiers.
+    /// The appended revocation identifiers are only needed for revocation checks.
+    /// For a token of n blocks, keeping track of the first n identifiers is enough,
+    /// as long as the whole list is used for the revocation check.
     pub fn revocation_identifiers(&self) -> Vec<Vec<u8>> {
         self.inner.revocation_identifiers()
     }
