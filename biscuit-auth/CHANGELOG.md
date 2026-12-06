@@ -16,6 +16,10 @@
 - `Authorizer` now carries a step counter that aborts datalog evaluation after a given number of operations. This is more reliable and finer-grained than the timer approach (#352, #357)
 - `DeserializationLimits` allows rejecting tokens at deserialization time based on various criteria (size, block count, signature algorithms, datalog features) (#360)
 - `Display` for `Biscuit` prints third-party blocks with their own symbol table instead of the token's (Tymofii Pidlisnyi)
+- Fix `reject if` checks with multiple queries (`reject if a or b`) in the authorizer (#373)
+- For ECDSA (secp256r1) signatures, `revocation_identifiers()` also lists the alternate (low-s / high-s) form of each block signature, after the per-block identifiers (#374)
+- `UnverifiedBiscuit::from_with_symbols` and related constructors are generic over the key type, like their `Biscuit` counterparts (Saoirse Aronson) (#383)
+- `RootKeyProvider` no longer needs to provide the same key type as the token's block keys (Saoirse Aronson) (#384)
 
 ## Breaking changes
 
@@ -45,7 +49,7 @@
   `BlockLimits` and the enums they use. When deserializing limits, missing fields default to
   `allow_everything()` and unknown fields are rejected.
 - Error types’ JSON encoding is now `snake_case`d, enums with data are adjacently-tagged (`type` / `value` fields), and enums without data (`TokenLimit`, `BlockLimit`) are plain strings. This affects the samples file (where results are now `{"type": "ok" | "err", "value": …}`), and dependencies relying on the `serde-types` (formerly `serde-error`) feature.
-- Remove `error::Format::SignatureDeserializationError` is removed: it was never returned (#303). It is kept in the C API to avoid changing the enum int values.
+- `error::Format::SignatureDeserializationError` is removed: it was never returned (#303). It is kept in the C API to avoid changing the enum int values.
 
 # `6.0.0`
 

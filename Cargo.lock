@@ -72,7 +72,7 @@ checksum = "7dfdb4953a096c551ce9ace855a604d702e6e62d77fac690575ae347571717f5"
 
 [[package]]
 name = "biscuit-auth"
-version = "7.0.0-alpha.4"
+version = "7.0.0-rc.1"
 dependencies = [
  "base64",
  "bencher",
