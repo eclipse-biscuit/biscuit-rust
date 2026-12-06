@@ -68,7 +68,9 @@ jobs:
           CARGO_C_VERSION: v0.10.13
         run: |
           curl -L $LINK/$CARGO_C_VERSION/$CARGO_C_FILE -o ${{ env.CARGO_C_FILE }}
+          mkdir -p ~/.cargo/bin
           unzip ${{ env.CARGO_C_FILE }} -d ~/.cargo/bin
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
       - name: Install cargo-c (Linux)
         if: matrix.os == 'ubuntu-latest'
         env:
@@ -88,6 +90,11 @@ jobs:
           curl -L %LINK%/%CARGO_C_VERSION%/%CARGO_C_FILE% -o %TEMP%\%CARGO_C_FILE%
           tar xzf %TEMP%\%CARGO_C_FILE% -C %USERPROFILE%\.cargo\bin
           del %TEMP%\%CARGO_C_FILE%
+      - name: Install protoc
+        if: matrix.os == 'ubuntu-latest' && matrix.target_arch == 'x86_64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
       - name: Run cargo-c tests
         run: cargo ctest --release --features="capi"
         if: matrix.os == 'ubuntu-latest' && matrix.target_arch == 'x86_64-unknown-linux-gnu'
