@@ -100,7 +100,7 @@ dependencies = [
 
 [[package]]
 name = "biscuit-capi"
-version = "7.0.0-alpha.1"
+version = "7.0.0-rc.1"
 dependencies = [
  "biscuit-auth",
  "inline-c",
