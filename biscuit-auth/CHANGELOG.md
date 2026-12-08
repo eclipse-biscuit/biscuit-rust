@@ -20,6 +20,7 @@
 - For ECDSA (secp256r1) signatures, `revocation_identifiers()` also lists the alternate (low-s / high-s) form of each block signature, after the per-block identifiers (#374)
 - `UnverifiedBiscuit::from_with_symbols` and related constructors are generic over the key type, like their `Biscuit` counterparts (Saoirse Aronson) (#383)
 - `RootKeyProvider` no longer needs to provide the same key type as the token's block keys (Saoirse Aronson) (#384)
+- Support for ECDSA secp384r1 (P-384) signatures, with `Algorithm::Secp384r1` (Saoirse Aronson) (#387)
 
 ## Breaking changes
 

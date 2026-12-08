@@ -8,6 +8,7 @@
 - Update macro codegen to follow biscuit-auth 7.0.0 changes 
 - The `serde-error` feature is renamed to `serde-types`
 - `LanguageError`’s JSON encoding is now `snake_case`d and adjacently-tagged (`type` / `value` fields)
+- Support for `secp384r1/` public keys, with `builder::Algorithm::Secp384r1` (Saoirse Aronson) (#387)
 
 # `0.2.0`
 
