@@ -315,6 +315,36 @@ pub struct AuthorizerBuilder(Option<biscuit_auth::builder::AuthorizerBuilder>);
 pub enum SignatureAlgorithm {
     Ed25519,
     Secp256r1,
+    Secp384r1,
+}
+
+impl SignatureAlgorithm {
+    fn from_rust(algorithm: biscuit_auth::Algorithm) -> Option<Self> {
+        match algorithm {
+            biscuit_auth::Algorithm::Ed25519 => Some(SignatureAlgorithm::Ed25519),
+            biscuit_auth::Algorithm::Secp256r1 => Some(SignatureAlgorithm::Secp256r1),
+            biscuit_auth::Algorithm::Secp384r1 => Some(SignatureAlgorithm::Secp384r1),
+            _ => None,
+        }
+    }
+
+    /// size in bytes of a raw serialized private key
+    fn private_key_size(&self) -> usize {
+        match self {
+            SignatureAlgorithm::Ed25519 => 32,
+            SignatureAlgorithm::Secp256r1 => 32,
+            SignatureAlgorithm::Secp384r1 => 48,
+        }
+    }
+
+    /// size in bytes of a raw serialized (compressed) public key
+    fn public_key_size(&self) -> usize {
+        match self {
+            SignatureAlgorithm::Ed25519 => 32,
+            SignatureAlgorithm::Secp256r1 => 33,
+            SignatureAlgorithm::Secp384r1 => 49,
+        }
+    }
 }
 
 #[allow(clippy::extra_unused_lifetimes)]
@@ -337,6 +367,7 @@ pub unsafe extern "C" fn key_pair_new<'a>(
     let algorithm = match algorithm {
         SignatureAlgorithm::Ed25519 => biscuit_auth::builder::Algorithm::Ed25519,
         SignatureAlgorithm::Secp256r1 => biscuit_auth::builder::Algorithm::Secp256r1,
+        SignatureAlgorithm::Secp384r1 => biscuit_auth::builder::Algorithm::Secp384r1,
     };
 
     Some(Box::new(PrivateKey(biscuit_auth::PrivateKey::new_with_rng(
@@ -354,32 +385,51 @@ pub unsafe extern "C" fn key_pair_public(kp: Option<&PrivateKey>) -> Option<Box<
     Some(Box::new(PublicKey(kp.0.public())))
 }
 
-/// expects a 32 byte buffer
+/// writes the raw private key bytes to `buffer_ptr` and returns the number of bytes written
+///
+/// the buffer must be large enough for the key's algorithm (see `key_pair_algorithm`):
+/// - Ed25519: 32 bytes
+/// - Secp256r1: 32 bytes
+/// - Secp384r1: 48 bytes
+///
+/// returns 0 on error
 #[no_mangle]
 pub unsafe extern "C" fn key_pair_serialize(kp: Option<&PrivateKey>, buffer_ptr: *mut u8) -> usize {
-    if kp.is_none() {
-        update_last_error(Error::InvalidArgument);
-        return 0;
-    }
-    let kp = kp.unwrap();
+    let kp = match kp {
+        Some(kp) if !buffer_ptr.is_null() => kp,
+        _ => {
+            update_last_error(Error::InvalidArgument);
+            return 0;
+        }
+    };
 
-    let output_slice = std::slice::from_raw_parts_mut(buffer_ptr, 32);
-
-    output_slice.copy_from_slice(&kp.0.to_bytes()[..]);
-    32
+    let bytes = kp.0.to_bytes();
+    let output_slice = std::slice::from_raw_parts_mut(buffer_ptr, bytes.len());
+    output_slice.copy_from_slice(&bytes[..]);
+    bytes.len()
 }
 
-/// expects a 32 byte buffer
+/// reads a raw private key from `buffer_ptr`
+///
+/// the number of bytes read depends on `algorithm`:
+/// - Ed25519: 32 bytes
+/// - Secp256r1: 32 bytes
+/// - Secp384r1: 48 bytes
 #[no_mangle]
 pub unsafe extern "C" fn key_pair_deserialize(
     buffer_ptr: *mut u8,
     algorithm: SignatureAlgorithm,
 ) -> Option<Box<PrivateKey>> {
-    let input_slice = std::slice::from_raw_parts_mut(buffer_ptr, 32);
+    if buffer_ptr.is_null() {
+        update_last_error(Error::InvalidArgument);
+        return None;
+    }
+    let input_slice = std::slice::from_raw_parts(buffer_ptr, algorithm.private_key_size());
 
     let algorithm = match algorithm {
         SignatureAlgorithm::Ed25519 => biscuit_auth::Algorithm::Ed25519,
         SignatureAlgorithm::Secp256r1 => biscuit_auth::Algorithm::Secp256r1,
+        SignatureAlgorithm::Secp384r1 => biscuit_auth::Algorithm::Secp384r1,
     };
 
     match biscuit_auth::PrivateKey::from_bytes(input_slice, algorithm).ok() {
@@ -388,6 +438,26 @@ pub unsafe extern "C" fn key_pair_deserialize(
             None
         }
         Some(privkey) => Some(Box::new(PrivateKey(biscuit_auth::PrivateKey::from(&privkey)))),
+    }
+}
+
+/// writes the key's signature algorithm to `algorithm`
+///
+/// returns false (and leaves `algorithm` untouched) on error
+#[no_mangle]
+pub unsafe extern "C" fn key_pair_algorithm(
+    kp: Option<&PrivateKey>,
+    algorithm: *mut SignatureAlgorithm,
+) -> bool {
+    match kp.and_then(|kp| SignatureAlgorithm::from_rust(kp.0.algorithm())) {
+        Some(alg) if !algorithm.is_null() => {
+            *algorithm = alg;
+            true
+        }
+        _ => {
+            update_last_error(Error::InvalidArgument);
+            false
+        }
     }
 }
 
@@ -436,34 +506,53 @@ pub unsafe extern "C" fn key_pair_from_pem(pem: *const c_char) -> Option<Box<Pri
 #[no_mangle]
 pub unsafe extern "C" fn key_pair_free(_kp: Option<Box<PrivateKey>>) {}
 
-/// expects a 32 byte buffer
+/// writes the raw (compressed) public key bytes to `buffer_ptr` and returns the number of bytes written
+///
+/// the buffer must be large enough for the key's algorithm (see `public_key_algorithm`):
+/// - Ed25519: 32 bytes
+/// - Secp256r1: 33 bytes
+/// - Secp384r1: 49 bytes
+///
+/// returns 0 on error
 #[no_mangle]
 pub unsafe extern "C" fn public_key_serialize(
     kp: Option<&PublicKey>,
     buffer_ptr: *mut u8,
 ) -> usize {
-    if kp.is_none() {
-        update_last_error(Error::InvalidArgument);
-        return 0;
-    }
-    let kp = kp.unwrap();
+    let kp = match kp {
+        Some(kp) if !buffer_ptr.is_null() => kp,
+        _ => {
+            update_last_error(Error::InvalidArgument);
+            return 0;
+        }
+    };
 
-    let output_slice = std::slice::from_raw_parts_mut(buffer_ptr, 32);
-
-    output_slice.copy_from_slice(&kp.0.to_bytes()[..]);
-    32
+    let bytes = kp.0.to_bytes();
+    let output_slice = std::slice::from_raw_parts_mut(buffer_ptr, bytes.len());
+    output_slice.copy_from_slice(&bytes[..]);
+    bytes.len()
 }
 
-/// expects a 32 byte buffer
+/// reads a raw (compressed) public key from `buffer_ptr`
+///
+/// the number of bytes read depends on `algorithm`:
+/// - Ed25519: 32 bytes
+/// - Secp256r1: 33 bytes
+/// - Secp384r1: 49 bytes
 #[no_mangle]
 pub unsafe extern "C" fn public_key_deserialize(
     buffer_ptr: *mut u8,
     algorithm: SignatureAlgorithm,
 ) -> Option<Box<PublicKey>> {
-    let input_slice = std::slice::from_raw_parts_mut(buffer_ptr, 32);
+    if buffer_ptr.is_null() {
+        update_last_error(Error::InvalidArgument);
+        return None;
+    }
+    let input_slice = std::slice::from_raw_parts(buffer_ptr, algorithm.public_key_size());
     let algorithm = match algorithm {
         SignatureAlgorithm::Ed25519 => biscuit_auth::builder::Algorithm::Ed25519,
         SignatureAlgorithm::Secp256r1 => biscuit_auth::builder::Algorithm::Secp256r1,
+        SignatureAlgorithm::Secp384r1 => biscuit_auth::builder::Algorithm::Secp384r1,
     };
 
     match biscuit_auth::PublicKey::from_bytes(input_slice, algorithm).ok() {
@@ -472,6 +561,26 @@ pub unsafe extern "C" fn public_key_deserialize(
             None
         }
         Some(pubkey) => Some(Box::new(PublicKey(pubkey))),
+    }
+}
+
+/// writes the key's signature algorithm to `algorithm`
+///
+/// returns false (and leaves `algorithm` untouched) on error
+#[no_mangle]
+pub unsafe extern "C" fn public_key_algorithm(
+    kp: Option<&PublicKey>,
+    algorithm: *mut SignatureAlgorithm,
+) -> bool {
+    match kp.and_then(|kp| SignatureAlgorithm::from_rust(kp.0.algorithm())) {
+        Some(alg) if !algorithm.is_null() => {
+            *algorithm = alg;
+            true
+        }
+        _ => {
+            update_last_error(Error::InvalidArgument);
+            false
+        }
     }
 }
 

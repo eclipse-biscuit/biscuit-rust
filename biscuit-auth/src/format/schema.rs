@@ -54,6 +54,7 @@ pub mod public_key {
     pub enum Algorithm {
         Ed25519 = 0,
         Secp256r1 = 1,
+        Secp384r1 = 2,
     }
     impl Algorithm {
         /// String value of the enum field names used in the ProtoBuf definition.
@@ -64,6 +65,7 @@ pub mod public_key {
             match self {
                 Self::Ed25519 => "Ed25519",
                 Self::Secp256r1 => "SECP256R1",
+                Self::Secp384r1 => "SECP384R1",
             }
         }
         /// Creates an enum from field names used in the ProtoBuf definition.
@@ -71,6 +73,7 @@ pub mod public_key {
             match value {
                 "Ed25519" => Some(Self::Ed25519),
                 "SECP256R1" => Some(Self::Secp256r1),
+                "SECP384R1" => Some(Self::Secp384r1),
                 _ => None,
             }
         }

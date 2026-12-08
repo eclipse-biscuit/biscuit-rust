@@ -218,6 +218,74 @@ gSEAou4Yi/AQUWXCun1Je7PArhkbH9XCgBMLpoWkGYSGfzs=
 }
 
 #[test]
+fn raw_key_roundtrip_all_algorithms() {
+    (assert_c! {
+        #include <stdio.h>
+        #include <string.h>
+        #include "biscuit_auth.h"
+
+        int main() {
+            char *seed = "abcdefghabcdefghabcdefghabcdefgh";
+            SignatureAlgorithm algorithms[3] = { Ed25519, Secp256r1, Secp384r1 };
+
+            for (int i = 0; i < 3; i++) {
+                PrivateKey * kp = key_pair_new((const uint8_t *) seed, strlen(seed), algorithms[i]);
+                PublicKey * pubkey = key_pair_public(kp);
+
+                SignatureAlgorithm kp_alg;
+                SignatureAlgorithm pub_alg;
+                if (!key_pair_algorithm(kp, &kp_alg) || !public_key_algorithm(pubkey, &pub_alg)) {
+                    printf("algorithm error: %s\n", error_message());
+                    return 1;
+                }
+
+                uint8_t priv_buf[64];
+                uint8_t pub_buf[64];
+                size_t priv_len = key_pair_serialize(kp, priv_buf);
+                size_t pub_len = public_key_serialize(pubkey, pub_buf);
+
+                PrivateKey * kp2 = key_pair_deserialize(priv_buf, kp_alg);
+                PublicKey * pubkey2 = public_key_deserialize(pub_buf, pub_alg);
+                if (kp2 == NULL || pubkey2 == NULL) {
+                    printf("deserialize error: %s\n", error_message());
+                    return 1;
+                }
+
+                PublicKey * pubkey3 = key_pair_public(kp2);
+                printf("algorithm %d: private %zu bytes, public %zu bytes, roundtrip %s\n",
+                    (int) kp_alg, priv_len, pub_len,
+                    (kp_alg == algorithms[i] && pub_alg == algorithms[i]
+                        && public_key_equals(pubkey, pubkey2)
+                        && public_key_equals(pubkey, pubkey3)) ? "ok" : "FAILED");
+
+                public_key_free(pubkey);
+                public_key_free(pubkey2);
+                public_key_free(pubkey3);
+                key_pair_free(kp);
+                key_pair_free(kp2);
+            }
+
+            if (key_pair_algorithm(NULL, NULL) || public_key_algorithm(NULL, NULL)) {
+                printf("NULL key should be an error\n");
+            }
+            if (key_pair_serialize(NULL, NULL) != 0 || public_key_serialize(NULL, NULL) != 0) {
+                printf("NULL serialize should return 0\n");
+            }
+            if (key_pair_deserialize(NULL, Ed25519) != NULL || public_key_deserialize(NULL, Ed25519) != NULL) {
+                printf("NULL deserialize should return NULL\n");
+            }
+        }
+    })
+    .success()
+    .stdout(
+        r#"algorithm 0: private 32 bytes, public 32 bytes, roundtrip ok
+algorithm 1: private 32 bytes, public 33 bytes, roundtrip ok
+algorithm 2: private 48 bytes, public 49 bytes, roundtrip ok
+"#,
+    );
+}
+
+#[test]
 fn errors_are_reported() {
     (assert_c! {
         #include <stdio.h>
