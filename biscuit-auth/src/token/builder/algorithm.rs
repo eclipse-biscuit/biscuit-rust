@@ -20,11 +20,12 @@ use crate::error;
 pub enum Algorithm {
     Ed25519,
     Secp256r1,
+    Secp384r1,
 }
 
 impl Algorithm {
     pub fn values() -> &'static [Self] {
-        &[Self::Ed25519, Self::Secp256r1]
+        &[Self::Ed25519, Self::Secp256r1, Self::Secp384r1]
     }
 }
 
@@ -40,6 +41,7 @@ impl Display for Algorithm {
         match self {
             Algorithm::Ed25519 => write!(f, "ed25519"),
             Algorithm::Secp256r1 => write!(f, "secp256r1"),
+            Algorithm::Secp384r1 => write!(f, "secp384r1"),
         }
     }
 }
@@ -57,6 +59,7 @@ impl TryFrom<&str> for Algorithm {
         match value {
             "ed25519" => Ok(Algorithm::Ed25519),
             "secp256r1" => Ok(Algorithm::Secp256r1),
+            "secp384r1" => Ok(Algorithm::Secp384r1),
             _ => Err(error::Format::DeserializationError(format!(
                 "deserialization error: unexpected key algorithm {value}"
             ))),
@@ -69,6 +72,7 @@ impl From<biscuit_parser::builder::Algorithm> for Algorithm {
         match value {
             biscuit_parser::builder::Algorithm::Ed25519 => Algorithm::Ed25519,
             biscuit_parser::builder::Algorithm::Secp256r1 => Algorithm::Secp256r1,
+            biscuit_parser::builder::Algorithm::Secp384r1 => Algorithm::Secp384r1,
         }
     }
 }
@@ -78,6 +82,7 @@ impl From<Algorithm> for biscuit_parser::builder::Algorithm {
         match value {
             Algorithm::Ed25519 => biscuit_parser::builder::Algorithm::Ed25519,
             Algorithm::Secp256r1 => biscuit_parser::builder::Algorithm::Secp256r1,
+            Algorithm::Secp384r1 => biscuit_parser::builder::Algorithm::Secp384r1,
         }
     }
 }
@@ -87,6 +92,7 @@ impl From<crate::format::schema::public_key::Algorithm> for Algorithm {
         match value {
             crate::format::schema::public_key::Algorithm::Ed25519 => Algorithm::Ed25519,
             crate::format::schema::public_key::Algorithm::Secp256r1 => Algorithm::Secp256r1,
+            crate::format::schema::public_key::Algorithm::Secp384r1 => Algorithm::Secp384r1,
         }
     }
 }
@@ -96,6 +102,7 @@ impl From<Algorithm> for crate::format::schema::public_key::Algorithm {
         match value {
             Algorithm::Ed25519 => crate::format::schema::public_key::Algorithm::Ed25519,
             Algorithm::Secp256r1 => crate::format::schema::public_key::Algorithm::Secp256r1,
+            Algorithm::Secp384r1 => crate::format::schema::public_key::Algorithm::Secp384r1,
         }
     }
 }

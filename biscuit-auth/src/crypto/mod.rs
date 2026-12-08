@@ -13,6 +13,7 @@
 #![allow(non_snake_case)]
 mod ed25519;
 mod p256;
+mod p384;
 mod traits;
 
 use std::fmt;
@@ -28,13 +29,17 @@ use crate::builder::Algorithm;
 use super::error;
 
 pub use self::traits::{Verify, Sign, SerializePublicKey, SerializePrivateKey};
-pub(crate) use self::p256::malleated_signature;
+/// returns the other valid form (low-s / high-s) of an ECDSA signature, if it is one
+pub(crate) fn malleated_signature(signature: &Signature) -> Option<Signature> {
+    self::p256::malleated_signature(signature).or_else(|| self::p384::malleated_signature(signature))
+}
 
 /// the private part of a signing key pair
 #[derive(Debug, Clone, PartialEq)]
 pub enum PrivateKey {
     Ed25519(ed25519::PrivateKey),
     P256(p256::PrivateKey),
+    P384(p384::PrivateKey),
 }
 
 impl PrivateKey {
@@ -52,6 +57,7 @@ impl PrivateKey {
         match algorithm {
             Algorithm::Ed25519 => PrivateKey::Ed25519(ed25519::PrivateKey::new_with_rng(rng)),
             Algorithm::Secp256r1 => PrivateKey::P256(p256::PrivateKey::new_with_rng(rng)),
+            Algorithm::Secp384r1 => PrivateKey::P384(p384::PrivateKey::new_with_rng(rng)),
         }
     }
 
@@ -59,6 +65,7 @@ impl PrivateKey {
         match key {
             PrivateKey::Ed25519(key) => PrivateKey::Ed25519(key.clone()),
             PrivateKey::P256(key) => PrivateKey::P256(key.clone()),
+            PrivateKey::P384(key) => PrivateKey::P384(key.clone()),
         }
     }
 
@@ -66,6 +73,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(key) => key.sign(data),
             PrivateKey::P256(key) => key.sign(data),
+            PrivateKey::P384(key) => key.sign(data),
         }
     }
 
@@ -79,6 +87,7 @@ impl PrivateKey {
                 bytes,
             )?)),
             Algorithm::Secp256r1 => Ok(PrivateKey::P256(p256::PrivateKey::from_private_key_der(bytes)?)),
+            Algorithm::Secp384r1 => Ok(PrivateKey::P384(p384::PrivateKey::from_private_key_der(bytes)?)),
         }
     }
 
@@ -97,6 +106,7 @@ impl PrivateKey {
                 str,
             )?)),
             Algorithm::Secp256r1 => Ok(PrivateKey::P256(p256::PrivateKey::from_private_key_pem(str)?)),
+            Algorithm::Secp384r1 => Ok(PrivateKey::P384(p384::PrivateKey::from_private_key_pem(str)?)),
         }
     }
 
@@ -110,6 +120,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(key) => key.to_private_key_der(),
             PrivateKey::P256(key) => key.to_private_key_der(),
+            PrivateKey::P384(key) => key.to_private_key_der(),
         }
     }
 
@@ -118,6 +129,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(key) => key.to_private_key_pem(),
             PrivateKey::P256(key) => key.to_private_key_pem(),
+            PrivateKey::P384(key) => key.to_private_key_pem(),
         }
     }
 
@@ -125,6 +137,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(key) => PublicKey::Ed25519(key.public()),
             PrivateKey::P256(key) => PublicKey::P256(key.public()),
+            PrivateKey::P384(key) => PublicKey::P384(key.public()),
         }
     }
 
@@ -132,6 +145,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(_) => Algorithm::Ed25519,
             PrivateKey::P256(_) => Algorithm::Secp256r1,
+            PrivateKey::P384(_) => Algorithm::Secp384r1,
         }
     }
 
@@ -140,6 +154,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(key) => zeroize::Zeroizing::new(key.to_bytes()),
             PrivateKey::P256(key) => key.to_bytes(),
+            PrivateKey::P384(key) => key.to_bytes(),
         }
     }
 
@@ -153,6 +168,7 @@ impl PrivateKey {
         let algorithm = match self.algorithm() {
             Algorithm::Ed25519 => "ed25519-private",
             Algorithm::Secp256r1 => "secp256r1-private",
+            Algorithm::Secp384r1 => "secp384r1-private",
         };
         format!("{algorithm}/{}", self.to_bytes_hex())
     }
@@ -162,6 +178,7 @@ impl PrivateKey {
         match algorithm {
             Algorithm::Ed25519 => Ok(PrivateKey::Ed25519(ed25519::PrivateKey::from_bytes(bytes)?)),
             Algorithm::Secp256r1 => Ok(PrivateKey::P256(p256::PrivateKey::from_bytes(bytes)?)),
+            Algorithm::Secp384r1 => Ok(PrivateKey::P384(p384::PrivateKey::from_bytes(bytes)?)),
         }
     }
 
@@ -179,6 +196,7 @@ impl PrivateKey {
         match algorithm {
             Algorithm::Ed25519 => Ok(PrivateKey::Ed25519(ed25519::PrivateKey::from_der(bytes)?)),
             Algorithm::Secp256r1 => Ok(PrivateKey::P256(p256::PrivateKey::from_der(bytes)?)),
+            Algorithm::Secp384r1 => Ok(PrivateKey::P384(p384::PrivateKey::from_der(bytes)?)),
         }
     }
 
@@ -192,6 +210,7 @@ impl PrivateKey {
         match algorithm {
             Algorithm::Ed25519 => Ok(PrivateKey::Ed25519(ed25519::PrivateKey::from_pem(str)?)),
             Algorithm::Secp256r1 => Ok(PrivateKey::P256(p256::PrivateKey::from_pem(str)?)),
+            Algorithm::Secp384r1 => Ok(PrivateKey::P384(p384::PrivateKey::from_pem(str)?)),
         }
     }
 
@@ -205,6 +224,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(key) => key.to_der(),
             PrivateKey::P256(key) => key.to_der(),
+            PrivateKey::P384(key) => key.to_der(),
         }
     }
 
@@ -213,6 +233,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Ed25519(key) => key.to_pem(),
             PrivateKey::P256(key) => key.to_pem(),
+            PrivateKey::P384(key) => key.to_pem(),
         }
     }
 }
@@ -229,6 +250,7 @@ impl FromStr for PrivateKey {
         match s.split_once('/') {
             Some(("ed25519-private", bytes)) => Self::from_bytes_hex(bytes, Algorithm::Ed25519),
             Some(("secp256r1-private", bytes)) => Self::from_bytes_hex(bytes, Algorithm::Secp256r1),
+            Some(("secp384r1-private", bytes)) => Self::from_bytes_hex(bytes, Algorithm::Secp384r1),
             Some((alg, _)) => Err(error::Format::InvalidKey(format!(
                 "Unsupported key algorithm {alg}"
             ))),
@@ -254,6 +276,7 @@ impl Sign for PrivateKey {
         match self {
             PrivateKey::Ed25519(_) => Algorithm::Ed25519,
             PrivateKey::P256(_) => Algorithm::Secp256r1,
+            PrivateKey::P384(_) => Algorithm::Secp384r1,
         }
     }
 }
@@ -277,6 +300,7 @@ impl SerializePrivateKey for PrivateKey {
 pub enum PublicKey {
     Ed25519(ed25519::PublicKey),
     P256(p256::PublicKey),
+    P384(p384::PublicKey),
 }
 
 impl PublicKey {
@@ -285,6 +309,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(key) => key.to_bytes().into(),
             PublicKey::P256(key) => key.to_bytes(),
+            PublicKey::P384(key) => key.to_bytes(),
         }
     }
 
@@ -298,6 +323,7 @@ impl PublicKey {
         match algorithm {
             Algorithm::Ed25519 => Ok(PublicKey::Ed25519(ed25519::PublicKey::from_bytes(bytes)?)),
             Algorithm::Secp256r1 => Ok(PublicKey::P256(p256::PublicKey::from_bytes(bytes)?)),
+            Algorithm::Secp384r1 => Ok(PublicKey::P384(p384::PublicKey::from_bytes(bytes)?)),
         }
     }
 
@@ -315,6 +341,7 @@ impl PublicKey {
         match algorithm {
             Algorithm::Ed25519 => Ok(PublicKey::Ed25519(ed25519::PublicKey::from_der(bytes)?)),
             Algorithm::Secp256r1 => Ok(PublicKey::P256(p256::PublicKey::from_der(bytes)?)),
+            Algorithm::Secp384r1 => Ok(PublicKey::P384(p384::PublicKey::from_der(bytes)?)),
         }
     }
 
@@ -328,6 +355,7 @@ impl PublicKey {
         match algorithm {
             Algorithm::Ed25519 => Ok(PublicKey::Ed25519(ed25519::PublicKey::from_pem(str)?)),
             Algorithm::Secp256r1 => Ok(PublicKey::P256(p256::PublicKey::from_pem(str)?)),
+            Algorithm::Secp384r1 => Ok(PublicKey::P384(p384::PublicKey::from_pem(str)?)),
         }
     }
 
@@ -341,6 +369,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(key) => key.to_der(),
             PublicKey::P256(key) => key.to_der(),
+            PublicKey::P384(key) => key.to_der(),
         }
     }
 
@@ -349,6 +378,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(key) => key.to_pem(),
             PublicKey::P256(key) => key.to_pem(),
+            PublicKey::P384(key) => key.to_pem(),
         }
     }
 
@@ -360,6 +390,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(key) => key.verify_signature(data, signature),
             PublicKey::P256(key) => key.verify_signature(data, signature),
+            PublicKey::P384(key) => key.verify_signature(data, signature),
         }
     }
 
@@ -367,6 +398,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(_) => Algorithm::Ed25519,
             PublicKey::P256(_) => Algorithm::Secp256r1,
+            PublicKey::P384(_) => Algorithm::Secp384r1,
         }
     }
 
@@ -374,6 +406,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(_) => "ed25519",
             PublicKey::P256(_) => "secp256r1",
+            PublicKey::P384(_) => "secp384r1",
         }
     }
 
@@ -381,6 +414,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(key) => key.write(f),
             PublicKey::P256(key) => key.write(f),
+            PublicKey::P384(key) => key.write(f),
         }
     }
 
@@ -388,6 +422,7 @@ impl PublicKey {
         match self {
             PublicKey::Ed25519(key) => key.print(),
             PublicKey::P256(key) => key.print(),
+            PublicKey::P384(key) => key.print(),
         }
     }
 }
@@ -397,6 +432,7 @@ pub fn print<K: SerializePublicKey>(k: &K) -> String {
     match k.algorithm() {
         Algorithm::Ed25519 => format!("ed25519/{bytes}"),
         Algorithm::Secp256r1 => format!("secp256r1/{bytes}"),
+        Algorithm::Secp384r1 => format!("secp384r1/{bytes}"),
     }
 }
 
@@ -419,6 +455,7 @@ impl Verify for PublicKey {
         match self {
             PublicKey::Ed25519(_) => Algorithm::Ed25519,
             PublicKey::P256(_) => Algorithm::Secp256r1,
+            PublicKey::P384(_) => Algorithm::Secp384r1,
         }
     }
 }
@@ -462,6 +499,7 @@ impl FromStr for PublicKey {
             match public_key.algorithm {
                 biscuit_parser::builder::Algorithm::Ed25519 => Algorithm::Ed25519,
                 biscuit_parser::builder::Algorithm::Secp256r1 => Algorithm::Secp256r1,
+                biscuit_parser::builder::Algorithm::Secp384r1 => Algorithm::Secp384r1,
             },
         )
     }
@@ -781,7 +819,52 @@ mod tests {
                 .parse::<PrivateKey>()
                 .unwrap()
                 .to_bytes()
-        )
+        );
+        let p384_root = PrivateKey::new_with_algorithm(Algorithm::Secp384r1);
+        assert_eq!(
+            p384_root.public(),
+            p384_root.public().to_string().parse().unwrap()
+        );
+        assert!(p384_root.public().to_string().starts_with("secp384r1/"));
+        assert_eq!(
+            p384_root.to_bytes(),
+            p384_root
+                .to_prefixed_string()
+                .parse::<PrivateKey>()
+                .unwrap()
+                .to_bytes()
+        );
+        assert!(p384_root
+            .to_prefixed_string()
+            .starts_with("secp384r1-private/"));
+    }
+
+    #[test]
+    fn p384_sign_verify() {
+        let p384_priv = PrivateKey::new_with_algorithm(Algorithm::Secp384r1);
+        assert_eq!(p384_priv.algorithm(), Algorithm::Secp384r1);
+        assert_eq!(p384_priv.to_bytes().len(), 48);
+        let p384_pub = p384_priv.public();
+        assert_eq!(p384_pub.algorithm(), Algorithm::Secp384r1);
+        assert_eq!(p384_pub.to_bytes().len(), 49);
+
+        let signature = p384_priv.sign(b"hello").unwrap();
+        p384_pub.verify_signature(b"hello", &signature).unwrap();
+        p384_pub.verify_signature(b"hellp", &signature).unwrap_err();
+
+        // the malleated form must be found for revocation ids
+        let other = malleated_signature(&signature).unwrap();
+        p384_pub.verify_signature(b"hello", &other).unwrap();
+
+        // keys and signatures must not be accepted across curves
+        let p256_priv = PrivateKey::new_with_algorithm(Algorithm::Secp256r1);
+        p256_priv
+            .public()
+            .verify_signature(b"hello", &signature)
+            .unwrap_err();
+        PublicKey::from_bytes(&p384_pub.to_bytes(), Algorithm::Secp256r1).unwrap_err();
+        PublicKey::from_bytes(&p256_priv.public().to_bytes(), Algorithm::Secp384r1).unwrap_err();
+        PrivateKey::from_bytes(&p256_priv.to_bytes(), Algorithm::Secp384r1).unwrap_err();
     }
 
     #[test]
@@ -963,5 +1046,57 @@ mod tests {
         assert_eq!(p256_pub, deser_pub);
         let deser_pub = PublicKey::from_pem(&pem_pub).unwrap();
         assert_eq!(p256_pub, deser_pub);
+    }
+
+    #[cfg(feature = "pem")]
+    #[test]
+    fn p384_der() {
+        let p384_priv = PrivateKey::new_with_algorithm(Algorithm::Secp384r1);
+        let der_kp = p384_priv.to_private_key_der().unwrap();
+        let deser =
+            PrivateKey::from_private_key_der_with_algorithm(&der_kp, Algorithm::Secp384r1).unwrap();
+        assert_eq!(p384_priv, deser);
+        let deser = PrivateKey::from_private_key_der(&der_kp).unwrap();
+        assert_eq!(p384_priv, deser);
+
+        let der_priv = p384_priv.to_der().unwrap();
+        let deser_priv =
+            PrivateKey::from_der_with_algorithm(&der_priv, Algorithm::Secp384r1).unwrap();
+        assert_eq!(p384_priv, deser_priv);
+        let deser_priv = PrivateKey::from_der(&der_priv).unwrap();
+        assert_eq!(p384_priv, deser_priv);
+
+        let p384_pub = p384_priv.public();
+        let der_pub = p384_pub.to_der().unwrap();
+        let deser_pub = PublicKey::from_der_with_algorithm(&der_pub, Algorithm::Secp384r1).unwrap();
+        assert_eq!(p384_pub, deser_pub);
+        let deser_pub = PublicKey::from_der(&der_pub).unwrap();
+        assert_eq!(p384_pub, deser_pub);
+    }
+
+    #[cfg(feature = "pem")]
+    #[test]
+    fn p384_pem() {
+        let p384_priv = PrivateKey::new_with_algorithm(Algorithm::Secp384r1);
+        let pem_kp = p384_priv.to_private_key_pem().unwrap();
+        let deser =
+            PrivateKey::from_private_key_pem_with_algorithm(&pem_kp, Algorithm::Secp384r1).unwrap();
+        assert_eq!(p384_priv, deser);
+        let deser = PrivateKey::from_private_key_pem(&pem_kp).unwrap();
+        assert_eq!(p384_priv, deser);
+
+        let pem_priv = p384_priv.to_pem().unwrap();
+        let deser_priv =
+            PrivateKey::from_pem_with_algorithm(&pem_priv, Algorithm::Secp384r1).unwrap();
+        assert_eq!(p384_priv, deser_priv);
+        let deser_priv = PrivateKey::from_pem(&pem_priv).unwrap();
+        assert_eq!(p384_priv, deser_priv);
+
+        let p384_pub = p384_priv.public();
+        let pem_pub = p384_pub.to_pem().unwrap();
+        let deser_pub = PublicKey::from_pem_with_algorithm(&pem_pub, Algorithm::Secp384r1).unwrap();
+        assert_eq!(p384_pub, deser_pub);
+        let deser_pub = PublicKey::from_pem(&pem_pub).unwrap();
+        assert_eq!(p384_pub, deser_pub);
     }
 }

@@ -331,6 +331,10 @@ pub fn public_key(i: &str) -> IResult<&str, builder::PublicKey, Error> {
             key,
             algorithm: builder::Algorithm::Secp256r1,
         }),
+        preceded(tag("secp384r1/"), parse_hex).map(|key| PublicKey {
+            key,
+            algorithm: builder::Algorithm::Secp384r1,
+        }),
     ))
     .parse(i)
 }

@@ -169,6 +169,9 @@ impl ToTokens for Scope {
                     Algorithm::Secp256r1 => quote! { ::biscuit_auth::builder::Scope::PublicKey(
                         ::biscuit_auth::public_keys::PublicKeyData::from_bytes(::biscuit_auth::builder::Algorithm::Secp256r1, vec![#(#bytes),*])
                       )},
+                    Algorithm::Secp384r1 => quote! { ::biscuit_auth::builder::Scope::PublicKey(
+                        ::biscuit_auth::public_keys::PublicKeyData::from_bytes(::biscuit_auth::builder::Algorithm::Secp384r1, vec![#(#bytes),*])
+                      )},
                 }
             }
             Scope::Parameter(v) => {
@@ -412,6 +415,7 @@ pub struct PublicKey {
 pub enum Algorithm {
     Ed25519,
     Secp256r1,
+    Secp384r1,
 }
 
 /// Builder for a Datalog rule

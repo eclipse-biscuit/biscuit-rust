@@ -159,7 +159,7 @@
 //!
 //! Blocks are signed in a chain, starting with the root key, with each block signature
 //! covering the block content, and the next block's public key.
-//! Signatures can be generated either with Ed25519, or with ECDSA over P256.
+//! Signatures can be generated either with Ed25519, or with ECDSA over P256 or P384.
 //!
 //! ## A logic language for authorization policies: Datalog with constraints
 //!

@@ -47,6 +47,7 @@ biscuit-parser = { version = "0.3.0-alpha.2", path = "../biscuit-parser" }
 biscuit-quote = { version = "0.4.0-alpha.2", optional = true, path = "../biscuit-quote" }
 serde_json = "1.0.117"
 p256 = { version = "0.14", features = ["alloc", "pem", "pkcs8", "serde"] }
+p384 = { version = "0.14", features = ["alloc", "pem", "pkcs8", "serde"] }
 
 [dev-dependencies]
 bencher = "0.1.5"
