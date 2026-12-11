@@ -1,6 +1,6 @@
 [package]
 name = "biscuit-capi"
-version = "7.0.0"                                    # Should keep the same version as biscuit-auth
+version = "7.0.1"
 description = "C API for Biscuit"
 authors = ["Geoffroy Couprie <contact@geoffroycouprie.com>"]
 edition = "2018"
