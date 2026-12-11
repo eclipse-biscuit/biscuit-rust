@@ -326,3 +326,77 @@ biscuit_builder_build error(code = 1): invalid argument
 "#,
     );
 }
+
+#[test]
+fn seal_all_algorithms() {
+    (assert_c! {
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <string.h>
+        #include "biscuit_auth.h"
+
+        int main() {
+            char *seed = "abcdefghabcdefghabcdefghabcdefgh";
+            SignatureAlgorithm algorithms[3] = { Ed25519, Secp256r1, Secp384r1 };
+
+            for (int i = 0; i < 3; i++) {
+                PrivateKey * root_kp = key_pair_new((const uint8_t *) seed, strlen(seed), algorithms[i]);
+                PublicKey * root = key_pair_public(root_kp);
+
+                BiscuitBuilder * b = biscuit_builder();
+                biscuit_builder_add_fact(b, "right(\"file1\", \"read\")");
+                Biscuit * biscuit = biscuit_builder_build(b, root_kp, (const uint8_t *) seed, strlen(seed));
+
+                BlockBuilder * bb = create_block();
+                block_builder_add_check(bb, "check if operation(\"read\")");
+                Biscuit * attenuated = biscuit_append_block(biscuit, bb, root_kp);
+
+                Biscuit * tokens[2] = { biscuit, attenuated };
+                for (int j = 0; j < 2; j++) {
+                    uintptr_t unsealed_size = biscuit_serialized_size(tokens[j]);
+                    uintptr_t sealed_size = biscuit_sealed_size(tokens[j]);
+                    uint8_t * buffer = malloc(sealed_size);
+                    uintptr_t written = biscuit_serialize_sealed(tokens[j], buffer);
+
+                    Biscuit * sealed = biscuit_from(buffer, written, root);
+                    if (sealed == NULL) {
+                        printf("algorithm %d, %d blocks: parse error: %s\n", (int) algorithms[i], j + 1, error_message());
+                        return 1;
+                    }
+
+                    BlockBuilder * bb2 = create_block();
+                    block_builder_add_check(bb2, "check if true");
+                    Biscuit * appended = biscuit_append_block(sealed, bb2, root_kp);
+
+                    printf("algorithm %d, %d blocks: size %s, blocks %s, append %s\n",
+                        (int) algorithms[i], j + 1,
+                        (written == sealed_size && sealed_size > unsealed_size) ? "ok" : "FAILED",
+                        biscuit_block_count(sealed) == (uintptr_t) (j + 1) ? "ok" : "FAILED",
+                        appended == NULL ? "rejected" : "FAILED");
+
+                    block_builder_free(bb2);
+                    biscuit_free(sealed);
+                    free(buffer);
+                }
+
+                block_builder_free(bb);
+                biscuit_free(attenuated);
+                biscuit_free(biscuit);
+                public_key_free(root);
+                key_pair_free(root_kp);
+            }
+
+            return 0;
+        }
+    })
+    .success()
+    .stdout(
+        r#"algorithm 0, 1 blocks: size ok, blocks ok, append rejected
+algorithm 0, 2 blocks: size ok, blocks ok, append rejected
+algorithm 1, 1 blocks: size ok, blocks ok, append rejected
+algorithm 1, 2 blocks: size ok, blocks ok, append rejected
+algorithm 2, 1 blocks: size ok, blocks ok, append rejected
+algorithm 2, 2 blocks: size ok, blocks ok, append rejected
+"#,
+    );
+}
