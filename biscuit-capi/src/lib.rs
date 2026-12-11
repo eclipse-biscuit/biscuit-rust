@@ -886,7 +886,7 @@ pub unsafe extern "C" fn biscuit_sealed_size(biscuit: Option<&Biscuit>) -> usize
 
     let biscuit = biscuit.unwrap();
 
-    match biscuit.0.serialized_size() {
+    match biscuit.0.seal().and_then(|b| b.serialized_size()) {
         Ok(sz) => sz,
         Err(e) => {
             update_last_error(Error::Biscuit(e));
@@ -944,15 +944,7 @@ pub unsafe extern "C" fn biscuit_serialize_sealed(
     match biscuit.0.seal() {
         Ok(b) => match b.to_vec() {
             Ok(v) => {
-                let size = match biscuit.0.serialized_size() {
-                    Ok(sz) => sz,
-                    Err(e) => {
-                        update_last_error(Error::Biscuit(e));
-                        return 0;
-                    }
-                };
-
-                let output_slice = std::slice::from_raw_parts_mut(buffer_ptr, size);
+                let output_slice = std::slice::from_raw_parts_mut(buffer_ptr, v.len());
 
                 output_slice.copy_from_slice(&v[..]);
                 v.len()
