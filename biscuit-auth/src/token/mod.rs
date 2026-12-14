@@ -931,6 +931,15 @@ mod tests {
             println!("res1: {res:?}");
             res.unwrap();
         }
+
+        let keypair3 = PrivateKey::new_with_rng(builder::Algorithm::Ed25519, &mut rng);
+        assert_eq!(
+            biscuit3
+                .append_with_key(&keypair3, BlockBuilder::new())
+                .unwrap_err(),
+            error::Token::AppendOnSealed
+        );
+        assert_eq!(biscuit3.seal().unwrap_err(), error::Token::AlreadySealed);
     }
 
     #[test]

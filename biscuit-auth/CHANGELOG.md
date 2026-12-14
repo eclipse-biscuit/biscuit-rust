@@ -1,3 +1,9 @@
+# `7.1.0`
+
+- `ThirdPartyBlock` can be deserialized with `deserialize` and `deserialize_base64`
+- `ThirdPartyRequest::deserialize` rejects requests with an empty previous signature
+- Appending a block (first-party or third-party) to a sealed token returns `error::Token::AppendOnSealed` instead of `error::Token::AlreadySealed`
+
 # `7.0.0`
 
 - Abstract biscuits over the crypto implementation (#334) Tokens are generic over the key type used

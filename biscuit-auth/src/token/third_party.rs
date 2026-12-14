@@ -23,7 +23,7 @@ use crate::{
 use crate::format::THIRD_PARTY_SIGNATURE_VERSION;
 
 /// Third party block request
-#[derive(PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct ThirdPartyRequest {
     pub(crate) previous_signature: Vec<u8>,
 }
@@ -84,6 +84,12 @@ impl ThirdPartyRequest {
             )));
         }
 
+        if data.previous_signature.is_empty() {
+            return Err(error::Token::Format(error::Format::DeserializationError(
+                "missing previous signature in third-party block request".to_owned(),
+            )));
+        }
+
         let previous_signature = data.previous_signature.to_vec();
 
         Ok(ThirdPartyRequest { previous_signature })
@@ -139,7 +145,7 @@ impl ThirdPartyRequest {
 ///
 /// this must be integrated with the token that created the [`ThirdPartyRequest`]
 /// using [`Biscuit::append_third_party`](crate::Biscuit::append_third_party)
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ThirdPartyBlock(pub(crate) schema::ThirdPartyBlockContents);
 
 impl ThirdPartyBlock {
@@ -154,6 +160,22 @@ impl ThirdPartyBlock {
 
     pub fn serialize_base64(&self) -> Result<String, error::Token> {
         Ok(BASE64_URL_SAFE.encode(self.serialize()?))
+    }
+
+    pub fn deserialize(slice: &[u8]) -> Result<Self, error::Token> {
+        let contents = schema::ThirdPartyBlockContents::decode(slice).map_err(|e| {
+            error::Format::DeserializationError(format!("deserialization error: {e:?}"))
+        })?;
+
+        Ok(ThirdPartyBlock(contents))
+    }
+
+    pub fn deserialize_base64<T>(slice: T) -> Result<Self, error::Token>
+    where
+        T: AsRef<[u8]>,
+    {
+        let decoded = BASE64_URL_SAFE.decode(slice)?;
+        Self::deserialize(&decoded)
     }
 }
 
@@ -181,5 +203,88 @@ mod tests {
         let parsed_req = ThirdPartyRequest::deserialize(&serialized_req).unwrap();
 
         assert_eq!(req, parsed_req);
+    }
+
+    #[test]
+    fn third_party_request_without_previous_signature() {
+        let request = schema::ThirdPartyBlockRequest {
+            legacy_previous_key: None,
+            legacy_public_keys: Vec::new(),
+            previous_signature: Vec::new(),
+        };
+        let mut serialized = Vec::new();
+        request.encode(&mut serialized).unwrap();
+
+        assert!(ThirdPartyRequest::deserialize(&serialized).is_err());
+        assert!(ThirdPartyRequest::deserialize(&[]).is_err());
+    }
+
+    #[test]
+    fn third_party_block_on_sealed_token() {
+        let mut rng: rand::rngs::StdRng = rand::SeedableRng::seed_from_u64(0);
+        let root = PrivateKey::new_with_rng(crate::builder::Algorithm::Ed25519, &mut rng);
+        let external = PrivateKey::new_with_rng(crate::builder::Algorithm::Ed25519, &mut rng);
+        let biscuit1 = crate::Biscuit::builder()
+            .fact("right(\"file1\", \"read\")")
+            .unwrap()
+            .build_with_rng(&root, crate::token::default_symbol_table(), &mut rng)
+            .unwrap();
+
+        let block = biscuit1
+            .third_party_request()
+            .unwrap()
+            .create_block(
+                &external,
+                crate::builder::BlockBuilder::new()
+                    .fact("group(\"admin\")")
+                    .unwrap(),
+            )
+            .unwrap();
+
+        let sealed = biscuit1.seal().unwrap();
+        assert_eq!(
+            sealed.third_party_request().unwrap_err(),
+            error::Token::AppendOnSealed
+        );
+        assert_eq!(
+            sealed
+                .append_third_party(external.public(), block)
+                .unwrap_err(),
+            error::Token::AppendOnSealed
+        );
+    }
+
+    #[test]
+    fn third_party_block_roundtrip() {
+        let mut rng: rand::rngs::StdRng = rand::SeedableRng::seed_from_u64(0);
+        let root = PrivateKey::new_with_rng(crate::builder::Algorithm::Ed25519, &mut rng);
+        let external = PrivateKey::new_with_rng(crate::builder::Algorithm::Ed25519, &mut rng);
+        let biscuit1 = crate::Biscuit::builder()
+            .fact("right(\"file1\", \"read\")")
+            .unwrap()
+            .build_with_rng(&root, crate::token::default_symbol_table(), &mut rng)
+            .unwrap();
+
+        let req = biscuit1.third_party_request().unwrap();
+        let block = req
+            .create_block(
+                &external,
+                crate::builder::BlockBuilder::new()
+                    .fact("group(\"admin\")")
+                    .unwrap(),
+            )
+            .unwrap();
+
+        let serialized_block = block.serialize_base64().unwrap();
+        let parsed_block = ThirdPartyBlock::deserialize_base64(&serialized_block).unwrap();
+        assert_eq!(block, parsed_block);
+
+        let biscuit2 = biscuit1
+            .append_third_party(external.public(), parsed_block)
+            .unwrap();
+        assert_eq!(
+            biscuit2.block_external_key(1).unwrap(),
+            Some(external.public())
+        );
     }
 }

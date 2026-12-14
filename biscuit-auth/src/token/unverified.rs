@@ -5,7 +5,6 @@
 use std::fmt::{self, Debug, Formatter};
 
 use base64::prelude::*;
-use prost::Message;
 
 use super::limits::DeserializationLimits;
 use super::parsed::ParsedToken;
@@ -17,8 +16,8 @@ use crate::{
     crypto::{PrivateKey, PublicKey},
     datalog::SymbolTable,
     error,
-    format::{schema, SerializedBiscuit},
-    token::ThirdPartyRequest,
+    format::SerializedBiscuit,
+    token::{ThirdPartyBlock, ThirdPartyRequest},
     RootKeyProvider,
 };
 
@@ -277,12 +276,10 @@ impl<K: SerializePrivateKey> UnverifiedBiscuit<K> {
         slice: &[u8],
         next_key: K,
     ) -> Result<Self, error::Token> {
-        let contents = schema::ThirdPartyBlockContents::decode(slice).map_err(|e| {
-            error::Format::DeserializationError(format!("deserialization error: {e:?}"))
-        })?;
+        let block = ThirdPartyBlock::deserialize(slice)?;
 
         self.inner
-            .append_third_party_with_key(None, contents, next_key)
+            .append_third_party_with_key(None, block.0, next_key)
             .map(|inner| UnverifiedBiscuit { inner })
     }
 
