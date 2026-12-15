@@ -417,6 +417,9 @@ impl<K: SerializePrivateKey> SerializedBiscuit<K> {
         block: &Block,
         external_signature: Option<ExternalSignature<K::PublicKey>>,
     ) -> Result<Self, error::Token> {
+        if self.proof.is_sealed() {
+            return Err(error::Token::AppendOnSealed);
+        }
         let private_key = self.proof.private_key()?;
 
         let mut v = Vec::new();
@@ -473,6 +476,9 @@ impl<K: SerializePrivateKey> SerializedBiscuit<K> {
         block: Vec<u8>,
         external_signature: Option<ExternalSignature<K::PublicKey>>,
     ) -> Result<Self, error::Token> {
+        if self.proof.is_sealed() {
+            return Err(error::Token::AppendOnSealed);
+        }
         let private_key = self.proof.private_key()?;
 
         let signature_version = block_signature_version(
