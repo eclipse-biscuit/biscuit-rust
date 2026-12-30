@@ -173,7 +173,9 @@ impl Authorizer {
     {
         let execution_time = self.run()?;
         let mut limits = self.limits.clone();
-        limits.max_iterations -= self.world.iterations;
+        limits.max_iterations = limits
+            .max_iterations
+            .saturating_sub(self.world.iterations);
         if execution_time >= limits.max_time {
             return Err(error::Token::RunLimit(error::RunLimit::Timeout));
         }
@@ -302,7 +304,9 @@ impl Authorizer {
     {
         let execution_time = self.run()?;
         let mut limits = self.limits.clone();
-        limits.max_iterations -= self.world.iterations;
+        limits.max_iterations = limits
+            .max_iterations
+            .saturating_sub(self.world.iterations);
         if execution_time >= limits.max_time {
             return Err(error::Token::RunLimit(error::RunLimit::Timeout));
         }
@@ -409,7 +413,9 @@ impl Authorizer {
     pub fn authorize(&mut self) -> Result<usize, error::Token> {
         let execution_time = self.run()?;
         let mut limits = self.limits.clone();
-        limits.max_iterations -= self.world.iterations;
+        limits.max_iterations = limits
+            .max_iterations
+            .saturating_sub(self.world.iterations);
         if execution_time >= limits.max_time {
             return Err(error::Token::RunLimit(error::RunLimit::Timeout));
         }
@@ -1624,6 +1630,27 @@ allow if true;
             .unwrap();
         assert_eq!(res.len(), 3);
         assert_eq!(enough.elapsed_steps(), after_authorize + 6);
+    }
+
+    #[test]
+    fn calls_after_an_override_with_more_iterations_do_not_overflow() {
+        let mut authorizer = AuthorizerBuilder::new()
+            .code("a(1); b($x) <- a($x); c($x) <- b($x); allow if c(1);")
+            .unwrap()
+            .set_limits(AuthorizerLimits {
+                max_iterations: 1,
+                ..step_limits(1000)
+            })
+            .build_unauthenticated()
+            .unwrap();
+        authorizer.authorize_with_limits(step_limits(1000)).unwrap();
+        assert_eq!(authorizer.iterations(), 2);
+
+        assert_eq!(authorizer.authorize().unwrap(), 0);
+        let res: Vec<(i64,)> = authorizer.query("d($x) <- c($x)").unwrap();
+        assert_eq!(res, vec![(1,)]);
+        let res: Vec<(i64,)> = authorizer.query_all("d($x) <- c($x)").unwrap();
+        assert_eq!(res, vec![(1,)]);
     }
 
     #[test]
