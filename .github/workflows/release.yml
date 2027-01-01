@@ -126,7 +126,7 @@ jobs:
             shasum -a 256 "${{github.ref_name}}-${{matrix.arch}}.tar.gz" > "${{github.ref_name}}-${{matrix.arch}}.tar.gz.sha256"
           fi
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             ${{github.ref_name}}-${{matrix.arch}}.tar.gz
